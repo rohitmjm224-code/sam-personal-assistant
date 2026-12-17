@@ -24,28 +24,12 @@ def main():
     # Get search results.
     results = search_engine.search(question)
 
-    # Convert search results into text.
-    web_context = ""
+    print("\nSam is checking the pages...")
 
-    for result in results:
-
-        web_context += (
-            f"\nTitle: {result.get('title', '')}\n"
-            f"URL: {result.get('url', '')}\n"
-            f"Content: {result.get('content', '')}\n"
-        )
-
-    if not web_context:
-        print("Sam could not find any search results.")
-        return
-
-    print("\nSam is reading the search results...")
-    print("\nSam is preparing an answer...")
-
-    # Ask Groq to answer using the search results.
+    # Only sentences copied from the extracted pages can be returned.
     answer = ai_engine.generate_response(
         question,
-        web_context=web_context
+        web_results=results
     )
 
     print("\n" + "=" * 45)

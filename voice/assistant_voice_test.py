@@ -280,7 +280,7 @@ def main():
         # Decide whether web search is necessary.
         needs_search = ai_engine.should_search_web(user_message)
 
-        web_context = None
+        web_results = None
 
         if needs_search:
 
@@ -288,18 +288,19 @@ def main():
 
             try:
 
-                results = search_engine.search(user_message)
-
-                # Use the formatting method from WebSearch.
-                web_context = search_engine.format_results(results)
-
-                if not results:
-                    print("Sam couldn't find useful search results.")
+                web_results = search_engine.search(user_message)
 
             except Exception as error:
 
                 print(f"Web search error: {error}")
-                web_context = None
+
+                # Do not fall back to an unchecked answer from memory.
+                speech_output.speak(
+                    "The web search failed, so I can't check that "
+                    "right now. Please try again."
+                )
+
+                continue
 
         else:
 
@@ -310,7 +311,7 @@ def main():
 
         answer = ai_engine.generate_response(
             user_message,
-            web_context=web_context
+            web_results=web_results
         )
 
         # Speak the answer.
