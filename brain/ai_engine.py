@@ -408,6 +408,7 @@ class AIEngine:
                 evidence[len(evidence) + 1] = {
                     "title": title,
                     "url": url,
+                    "published": result.get("published_date"),
                     "sentence": sentence
                 }
 
@@ -421,7 +422,11 @@ class AIEngine:
         for number, item in evidence.items():
             page = pages.setdefault(
                 item["url"],
-                {"title": item["title"], "sentences": []}
+                {
+                    "title": item["title"],
+                    "published": item["published"],
+                    "sentences": []
+                }
             )
             page["sentences"].append(
                 {"id": number, "text": item["sentence"]}
@@ -532,9 +537,11 @@ class AIEngine:
 
         for number in chosen:
             item = evidence[number]
+            published = item["published"] or "date not provided"
             lines.append(
                 f'\n\u201c{item["sentence"]}\u201d\n'
                 f'From: {item["title"]}\n'
+                f'Published: {published}\n'
                 f'{item["url"]}'
             )
 

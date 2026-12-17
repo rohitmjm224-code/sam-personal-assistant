@@ -88,7 +88,14 @@ class EvidenceTests(unittest.TestCase):
     def test_clear_evidence_is_quoted_with_its_source(self):
         answer = self.ask([page("The launch is in May.")], [1])
         self.assertIn("\u201cThe launch is in May.\u201d", answer)
-        self.assertIn("From: Page A\nhttps://example.com/a", answer)
+        self.assertIn("From: Page A\n", answer)
+        self.assertIn("https://example.com/a", answer)
+
+    def test_publication_date_is_shown_when_provided(self):
+        result = page("The launch is in May.")
+        result["published_date"] = "Mon, 14 Dec 2026 09:00:00 GMT"
+        answer = self.ask([result], [1])
+        self.assertIn("Published: Mon, 14 Dec 2026 09:00:00 GMT", answer)
 
     def test_conflicting_pages_keep_their_own_attribution(self):
         results = [
@@ -97,10 +104,12 @@ class EvidenceTests(unittest.TestCase):
         ]
         answer = self.ask(results, [1, 2])
         self.assertIn(
-            "May.\u201d\nFrom: Page A\nhttps://example.com/a", answer
+            "May.\u201d\nFrom: Page A\nPublished: date not provided\n"
+            "https://example.com/a", answer
         )
         self.assertIn(
-            "June.\u201d\nFrom: Page B\nhttps://example.org/b", answer
+            "June.\u201d\nFrom: Page B\nPublished: date not provided\n"
+            "https://example.org/b", answer
         )
 
     def test_irrelevant_sentence_is_left_out_if_not_chosen(self):
