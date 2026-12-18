@@ -94,6 +94,82 @@ class AIEngine:
 
         return message in direct_messages
 
+    @staticmethod
+    def _mentions(terms, text):
+        """Match whole words, so 'news' does not match 'newsletter'."""
+        return any(
+            re.search(rf"\b{re.escape(term)}s?\b", text.lower())
+            for term in terms
+        )
+
+    @staticmethod
+    def _is_personal_question(message):
+        """Questions about the user are never sent to web search."""
+        text = message.lower()
+        asks_about_me = re.search(
+            r"^(?:sam[, ]+)?(?:what|where|who|when)"
+            r"(?:'s|\u2019s| is| are| am| was| do| did)?\s+(?:my|i)\b",
+            text
+        )
+        public_topic = re.search(
+            r"\b(news|weather|prices?|latest|election)\b", text
+        )
+        return bool(asks_about_me) and not public_topic
+
+    def make_search_query(self, user_message):
+        """Turn a follow-up such as 'how old is he' into a full query."""
+
+        refers_back = re.search(
+            r"\b(he|she|they|it|his|her|their|him|them|that|this|there)\b"
+            r"|^(and|what about)\b",
+            user_message,
+            flags=re.IGNORECASE
+        )
+
+        if not self.conversation_history or not refers_back:
+            return user_message
+
+        recent = "\n".join(
+            f'{item["role"]}: {item["content"][:400]}'
+            for item in self.conversation_history[-4:]
+        )
+
+        try:
+            response = self.client.chat.completions.create(
+                model=self.model,
+                messages=[
+                    {
+                        "role": "system",
+                        "content": (
+                            "Rewrite the last question as one standalone web "
+                            "search query, using the conversation to replace "
+                            "words like he or it. If it is already standalone, "
+                            "repeat it. Never answer it. Return only the query."
+                        )
+                    },
+                    {
+                        "role": "user",
+                        "content": (
+                            f"Conversation:\n{recent}\n\n"
+                            f"Last question: {user_message}"
+                        )
+                    }
+                ],
+                temperature=0,
+                max_tokens=256,
+                reasoning_effort="low"
+            )
+            query = (response.choices[0].message.content or "").strip()
+
+        except Exception as error:
+            print(f"Query rewrite error: {error}")
+            return user_message
+
+        if not query or "\n" in query or len(query) > 300:
+            return user_message
+
+        return query
+
     def _needs_search_from_context(self, user_message):
         """Detect follow-up questions about recent information."""
 
@@ -113,7 +189,6 @@ class AIEngine:
             return False
 
         current_information_terms = (
-            "current",
             "currently",
             "latest",
             "today",
@@ -122,7 +197,6 @@ class AIEngine:
             "tomorrow",
             "recent",
             "recently",
-            "live",
             "weather",
             "news",
             "price",
@@ -136,9 +210,9 @@ class AIEngine:
             "this year"
         )
 
-        previous_question_needs_current_info = any(
-            term in previous_user_message
-            for term in current_information_terms
+        previous_question_needs_current_info = self._mentions(
+            current_information_terms,
+            previous_user_message
         )
 
         if not previous_question_needs_current_info:
@@ -186,8 +260,13 @@ class AIEngine:
 
             return False
 
+        if self._is_personal_question(message):
+
+            print("\nSam's routing decision: DIRECT (about you)")
+
+            return False
+
         current_information_terms = (
-            "current",
             "currently",
             "latest",
             "today",
@@ -196,7 +275,6 @@ class AIEngine:
             "tomorrow",
             "recent",
             "recently",
-            "live",
             "weather",
             "news",
             "stock price",
@@ -211,10 +289,7 @@ class AIEngine:
             "this year"
         )
 
-        if any(
-            term in message.lower()
-            for term in current_information_terms
-        ):
+        if self._mentions(current_information_terms, message):
 
             print(
                 "\nSam's routing decision: SEARCH (current information)"

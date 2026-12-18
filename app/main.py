@@ -6,11 +6,17 @@ through a simple HTTP interface.
 """
 
 from contextlib import asynccontextmanager
+from threading import Lock
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from brain.ai_engine import AIEngine
+from brain.assistant import Assistant
+from brain.web_search import WebSearch
+
+# One request at a time, because the conversation is shared.
+chat_lock = Lock()
 
 
 @asynccontextmanager
@@ -18,10 +24,12 @@ async def lifespan(app: FastAPI):
     """Initialize one AI engine for the lifetime of the API process."""
     try:
         app.state.ai_engine = AIEngine()
+        app.state.assistant = Assistant(app.state.ai_engine, WebSearch())
         print("Sam API startup completed.")
         yield
     finally:
         app.state.ai_engine = None
+        app.state.assistant = None
         print("Sam API shutdown completed.")
 
 
@@ -70,9 +78,9 @@ def health():
 @app.post("/chat", response_model=ChatResponse)
 def chat(request: ChatRequest):
     """Send a text message to Sam and return its response."""
-    engine = getattr(app.state, "ai_engine", None)
+    assistant = getattr(app.state, "assistant", None)
 
-    if engine is None:
+    if assistant is None:
         raise HTTPException(
             status_code=503,
             detail="Sam's AI engine is not ready. Please try again shortly.",
@@ -86,7 +94,8 @@ def chat(request: ChatRequest):
             detail="Message cannot contain only whitespace.",
         )
 
-    reply = engine.generate_response(message)
+    with chat_lock:
+        reply = assistant.handle(message)
 
     if not reply:
         raise HTTPException(

@@ -6,6 +6,7 @@ Converts text into spoken audio using
 the native macOS speech engine.
 """
 
+import re
 import subprocess
 
 
@@ -23,8 +24,11 @@ class TextToSpeech:
 
         print(f"\nSam: {text}")
 
+        # Links stay on screen but are not read aloud.
+        spoken = re.sub(r"https?://\S+", "", text).strip()
+
         subprocess.run(
-            ["say", text],
+            ["say", spoken],
             check=True
         )
 
