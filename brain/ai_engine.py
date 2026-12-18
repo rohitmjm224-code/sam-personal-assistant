@@ -433,8 +433,10 @@ class AIEngine:
         sentences = []
 
         for block in blocks:
+            # A question or exclamation glued to the next sentence
+            # ("...Modi?Narendra Modi turns 76") is split as well.
             pieces = re.split(
-                r"(?<=[.!?])\s+(?=[\"\u201c(A-Z0-9])",
+                r"(?<=[.!?])\s+(?=[\"\u201c(A-Z0-9])|(?<=[?!])(?=[A-Z])",
                 " ".join(block.split())
             )
             merged = []

@@ -104,6 +104,14 @@ class WebSearch:
                for item in commentary_domains):
             return "commentary/social media"
 
+        # Anyone can post on these sites, and nobody checks the answers.
+        qa_names = {
+            "brainly", "edurev", "quora", "chegg", "coursehero", "studocu",
+            "doubtnut", "askfilo", "answers",
+        }
+        if qa_names & set(domain.split(".")):
+            return "user-submitted Q&A"
+
         news_domains = (
             "bbc.com", "bbc.co.uk", "reuters.com", "apnews.com",
             "theguardian.com", "nytimes.com", "washingtonpost.com",
@@ -217,6 +225,14 @@ class WebSearch:
             and result.get("source_type") != "commentary/social media"
             and not (is_news_query and self._is_generic_page(result, query))
         ]
+
+        # Use user-submitted Q&A pages only when nothing else qualifies.
+        better = [
+            item for item in eligible
+            if item.get("source_type") != "user-submitted Q&A"
+        ]
+        if better:
+            eligible = better
 
         eligible.sort(
             key=lambda item: self._source_priority(item, is_news_query),

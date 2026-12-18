@@ -50,6 +50,13 @@ class AssistantTests(unittest.TestCase):
         self.assertIn("deleted", self.sam.handle("Yes."))
         self.assertIn("any saved", self.sam.handle("What do you remember?"))
 
+    def test_recall_does_not_double_the_full_stops(self):
+        self.sam.handle("Remember that I like tea.")
+        self.engine.memory.save_memory("I own a bike.")
+        reply = self.sam.handle("What do you remember?")
+        self.assertNotIn("..", reply)
+        self.assertTrue(reply.endswith("."))
+
     def test_keywords_match_whole_words_only(self):
         with mock.patch.object(self.engine, "client", FakeGroq("DIRECT")):
             for said in (

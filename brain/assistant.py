@@ -101,9 +101,8 @@ class Assistant:
             memories = self.engine.memory.get_all_memories()
             if not memories:
                 return "I don't have any saved memories yet."
-            return "Here's what I remember about you. " + ". ".join(
-                item[1] for item in memories
-            )
+            facts = [item[1].strip().rstrip(".!? ") for item in memories]
+            return "Here's what I remember about you. " + ". ".join(facts) + "."
 
         return self._answer(message)
 

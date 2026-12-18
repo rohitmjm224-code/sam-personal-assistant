@@ -169,6 +169,12 @@ class EvidenceTests(unittest.TestCase):
         text = "It is false that the U.S. Government and Dr. Rao agreed."
         self.assertEqual(self.sentences(text), [text])
 
+    def test_glued_question_is_split_from_the_next_sentence(self):
+        self.assertEqual(
+            self.sentences("How old is Narendra Modi?Narendra Modi turns 76 now."),
+            ["How old is Narendra Modi?", "Narendra Modi turns 76 now."]
+        )
+
     def test_wrapped_lines_are_joined(self):
         self.assertEqual(
             self.sentences("The launch\nis in May."),
