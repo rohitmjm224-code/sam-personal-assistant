@@ -6,7 +6,6 @@ Records speech using basic voice activity detection.
 Automatically stops after detecting silence.
 """
 
-import time
 from collections import deque
 
 import numpy as np
@@ -17,16 +16,21 @@ def record_audio(
     sample_rate=16000,
     max_duration=15,
     silence_duration=1.2,
-    threshold=0.015
+    threshold=0.015,
+    max_wait=None,
+    verbose=True
 ):
     """
     Record audio until silence is detected or the time limit is reached.
 
     Args:
         sample_rate: Audio sampling frequency.
-        max_duration: Maximum recording duration in seconds.
+        max_duration: Maximum length of the speech itself, in seconds.
         silence_duration: Silence needed to stop recording.
         threshold: RMS energy threshold for detecting speech.
+        max_wait: Seconds to wait for speech to start before giving up.
+            Defaults to max_duration.
+        verbose: Print progress messages.
 
     Returns:
         NumPy array containing recorded audio.
@@ -42,6 +46,9 @@ def record_audio(
     )
 
     max_chunks = int(max_duration / chunk_duration)
+    wait_chunks = (
+        max_chunks if max_wait is None else int(max_wait / chunk_duration)
+    )
 
     # Preserve a little audio before speech detection.
     pre_roll = deque(maxlen=3)
@@ -51,8 +58,9 @@ def record_audio(
     speech_started = False
     silent_chunks = 0
 
-    print("\nSam is listening...")
-    print("Start speaking!")
+    if verbose:
+        print("\nSam is listening...")
+        print("Start speaking!")
 
     try:
 
@@ -64,9 +72,9 @@ def record_audio(
             blocksize=chunk_size
         ) as stream:
 
-            start_time = time.monotonic()
+            started_at = 0
 
-            for _ in range(max_chunks):
+            for index in range(wait_chunks + max_chunks):
 
                 audio_chunk, overflowed = stream.read(chunk_size)
 
@@ -85,12 +93,18 @@ def record_audio(
                     if rms >= threshold:
 
                         speech_started = True
+                        started_at = index
 
-                        print("Speech detected! Recording...")
+                        if verbose:
+                            print("Speech detected! Recording...")
 
                         recorded_chunks.extend(pre_roll)
 
                         pre_roll.clear()
+
+                    elif index + 1 >= wait_chunks:
+
+                        break
 
                 else:
 
@@ -106,20 +120,26 @@ def record_audio(
 
                     if silent_chunks >= silence_chunks_required:
 
-                        print("Silence detected. Recording stopped!")
+                        if verbose:
+                            print("Silence detected. Recording stopped!")
+                        break
+
+                    if index - started_at + 1 >= max_chunks:
+
+                        if verbose:
+                            print("Maximum recording duration reached.")
                         break
 
             if not speech_started:
-                print("No speech detected.")
+                if verbose:
+                    print("No speech detected.")
 
                 return np.array([], dtype=np.float32)
 
-            if time.monotonic() - start_time >= max_duration:
-                print("Maximum recording duration reached.")
-
         audio = np.concatenate(recorded_chunks)
 
-        print("Recording completed!")
+        if verbose:
+            print("Recording completed!")
 
         return audio
 
