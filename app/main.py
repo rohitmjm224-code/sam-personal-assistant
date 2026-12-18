@@ -5,10 +5,15 @@ FastAPI application that exposes Sam's existing AI engine
 through a simple HTTP interface.
 """
 
+import os
+import secrets
+import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 from threading import Lock
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from brain.ai_engine import AIEngine
@@ -17,6 +22,37 @@ from brain.web_search import WebSearch
 
 # One request at a time, because the conversation is shared.
 chat_lock = Lock()
+
+MIN_TOKEN_LENGTH = 16
+WEB_PAGE = Path(__file__).parent / "web" / "index.html"
+
+
+def require_token(authorization: str | None = Header(default=None)):
+    """
+    Allow a request only if it carries the secret from SAM_API_TOKEN.
+
+    Without a long enough token configured, the chat is switched off
+    instead of being left open.
+    """
+    expected = os.getenv("SAM_API_TOKEN", "")
+
+    if len(expected) < MIN_TOKEN_LENGTH:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Chat is switched off: set SAM_API_TOKEN "
+                f"(at least {MIN_TOKEN_LENGTH} characters)."
+            ),
+        )
+
+    supplied = ""
+
+    if authorization and authorization.lower().startswith("bearer "):
+        supplied = authorization[7:].strip()
+
+    if not secrets.compare_digest(supplied.encode(), expected.encode()):
+        time.sleep(1)  # slows down guessing
+        raise HTTPException(status_code=401, detail="Invalid or missing token.")
 
 
 @asynccontextmanager
@@ -52,6 +88,8 @@ class ChatRequest(BaseModel):
 
 class ChatResponse(BaseModel):
     reply: str
+    # A shorter version for reading aloud, when there is one.
+    spoken: str | None = None
 
 
 @app.get("/")
@@ -62,6 +100,16 @@ def root():
         "status": "running",
         "message": "Sam's API is ready.",
     }
+
+
+@app.get("/app", include_in_schema=False)
+def phone_page():
+    """The chat page for phones. It holds no secrets."""
+    return FileResponse(
+        WEB_PAGE,
+        media_type="text/html",
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @app.get("/health")
@@ -75,7 +123,11 @@ def health():
     }
 
 
-@app.post("/chat", response_model=ChatResponse)
+@app.post(
+    "/chat",
+    response_model=ChatResponse,
+    dependencies=[Depends(require_token)],
+)
 def chat(request: ChatRequest):
     """Send a text message to Sam and return its response."""
     assistant = getattr(app.state, "assistant", None)
@@ -103,4 +155,4 @@ def chat(request: ChatRequest):
             detail="Sam's AI engine returned an empty response.",
         )
 
-    return ChatResponse(reply=reply)
+    return ChatResponse(reply=reply, spoken=getattr(reply, "spoken", None))

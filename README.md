@@ -17,6 +17,18 @@ A personal assistant written in Python that you can talk to by voice, by typing,
 
 Sam shows what the retrieved pages say. It does **not** check that the pages are correct, and it can pick a sentence that is less relevant than it looks. Always check the links for anything important. Sites known for user-submitted answers are only used when nothing else is found; that list is a rule of thumb, not a credibility score.
 
+## Using Sam from your phone (Android or iPhone, through a web page)
+
+Sam serves a chat page at `/app`. Your phone reaches it through Tailscale, which gives your own devices a private, encrypted link to your Mac. The Mac must be on, awake and running Sam. This is a web page, not a native app, so it cannot listen for "Hey Sam" in the background.
+
+1. Install Tailscale on the Mac (the Standalone download from tailscale.com is the one Tailscale recommends) and on the phone, and sign in to the same account on both.
+2. In the Tailscale admin console (DNS page), turn on MagicDNS and HTTPS Certificates. The phone's microphone and clipboard features need the HTTPS address.
+3. On the Mac, run once: `TAILSCALE_BE_CLI=1 /Applications/Tailscale.app/Contents/MacOS/Tailscale serve --bg 8000`. It prints your Sam address, `https://<your-mac>.<your-tailnet>.ts.net`.
+4. Start Sam: `bash app/phone.sh`. The first run creates an access token in `.env` and shows it once; `bash app/phone.sh --show-token` shows it again.
+5. On the phone, open `<your address>/app` and enter the token.
+
+Safety: the server listens on 127.0.0.1 only, the chat refuses requests without the token, and the page treats Sam's answers as plain text. Do not use `tailscale funnel`, which would put Sam on the public internet.
+
 ## Not built yet
 
 A dedicated wake-word engine, Mac app and file automation, browser automation, Android and iOS apps. The `actions/`, `core/` and `interface/` folders are placeholders.
@@ -36,11 +48,12 @@ Create a file named `.env` in this folder (see `.env.example`) with `GROQ_API_KE
 .venv/bin/python chat.py                              # type to Sam
 .venv/bin/python -m voice.assistant_voice_test        # talk to Sam (always listening)
 .venv/bin/python -m voice.assistant_voice_test --wake # talk to Sam, starting with "Hey Sam"
-.venv/bin/python -m uvicorn app.main:app --port 8000  # web API
+.venv/bin/python -m uvicorn app.main:app --port 8000  # web API (needs SAM_API_TOKEN)
+bash app/phone.sh                                     # web API for your phone
 .venv/bin/python -m voice.test_voice                  # microphone + speech test only
 ```
 
-The web API has no password. Keep it on your own computer and do not expose it to the internet.
+The web API's `/chat` needs the `SAM_API_TOKEN` from `.env` (see the phone section). Never put the token or `.env` on GitHub.
 
 ## Test
 

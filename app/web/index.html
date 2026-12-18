@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<title>Sam</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f7f9; --fg: #111827; --card: #ffffff; --line: #e5e7eb;
+    --muted: #6b7280; --user: #2563eb; --userfg: #ffffff; --link: #1d4ed8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b0f17; --fg: #e5e7eb; --card: #161b26; --line: #252b38;
+      --muted: #9ca3af; --user: #3b82f6; --userfg: #ffffff; --link: #93c5fd;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex; flex-direction: column;
+    background: var(--bg); color: var(--fg);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: env(safe-area-inset-top, 0) 0 env(safe-area-inset-bottom, 0);
+  }
+  header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--card);
+  }
+  header h1 { font-size: 18px; margin: 0; flex: 1; }
+  header label { font-size: 14px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+  button {
+    font: inherit; border: 0; border-radius: 10px; padding: 10px 16px;
+    background: var(--user); color: var(--userfg); cursor: pointer;
+  }
+  button.quiet { background: transparent; color: var(--muted); padding: 6px 8px; font-size: 14px; }
+  button:disabled { opacity: .5; }
+  #log { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .msg {
+    max-width: 88%; padding: 10px 14px; border-radius: 16px;
+    white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .msg.user { align-self: flex-end; background: var(--user); color: var(--userfg); }
+  .msg.sam { align-self: flex-start; background: var(--card); border: 1px solid var(--line); }
+  .msg a { color: var(--link); }
+  .hint { color: var(--muted); font-size: 14px; text-align: center; }
+  #composer { display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); background: var(--card); }
+  textarea, input {
+    font: inherit; width: 100%; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--fg);
+  }
+  textarea { resize: none; height: 46px; }
+  #login { margin: auto; width: min(420px, 92%); padding: 24px; background: var(--card);
+           border: 1px solid var(--line); border-radius: 16px; display: none; }
+  #login p { color: var(--muted); }
+  #login input { margin: 8px 0 14px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div id="login">
+  <h1>Sam</h1>
+  <p>Enter your access token. It was shown on your Mac when you first ran
+     <code>app/phone.sh</code>. It is kept on this phone only.</p>
+  <input id="tokenInput" type="password" autocomplete="off" placeholder="Access token">
+  <button id="tokenSave">Continue</button>
+</div>
+
+<header id="top" class="hidden">
+  <h1>Sam</h1>
+  <label><input id="speakOn" type="checkbox" style="width:auto"> Read aloud</label>
+  <button class="quiet" id="signOut">Sign out</button>
+</header>
+
+<main id="log" class="hidden">
+  <div class="hint">Ask Sam anything. Tip: use the microphone on your keyboard to dictate.</div>
+</main>
+
+<div id="composer" class="hidden">
+  <textarea id="input" placeholder="Message Sam" rows="1"></textarea>
+  <button id="send">Send</button>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  // Browser storage can be unavailable, so every use is guarded.
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+    del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
+  };
+
+  var token = store.get("samToken") || "";
+  var busy = false;
+
+  // Text is always added with textContent and text nodes, never as HTML,
+  // because Sam's answers contain text copied from web pages.
+  function addLinked(el, text) {
+    var pattern = /https?:\/\/[^\s<>"')]+/g, last = 0, match;
+    while ((match = pattern.exec(text)) !== null) {
+      var url = match[0].replace(/[.,;:!?]+$/, "");
+      if (match.index > last) el.appendChild(document.createTextNode(text.slice(last, match.index)));
+      var a = document.createElement("a");
+      a.href = url; a.textContent = url; a.target = "_blank"; a.rel = "noopener noreferrer";
+      el.appendChild(a);
+      last = match.index + url.length;
+      pattern.lastIndex = last;
+    }
+    if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
+  }
+
+  function addMessage(who, text) {
+    var div = document.createElement("div");
+    div.className = "msg " + who;
+    addLinked(div, text);
+    $("log").appendChild(div);
+    div.scrollIntoView({ block: "end" });
+    return div;
+  }
+
+  function show(loggedIn) {
+    ["top", "log", "composer"].forEach(function (id) { $(id).classList.toggle("hidden", !loggedIn); });
+    $("login").style.display = loggedIn ? "none" : "block";
+    if (loggedIn) $("input").focus(); else $("tokenInput").focus();
+  }
+
+  function speak(text) {
+    if (!("speechSynthesis" in window)) return;
+    var clean = String(text).replace(/https?:\/\/\S+/g, "").trim();
+    if (!clean) return;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(new SpeechSynthesisUtterance(clean));
+  }
+
+  function errorText(data, status) {
+    var detail = data && data.detail;
+    return "Error " + status + (typeof detail === "string" ? ": " + detail : "");
+  }
+
+  async function send() {
+    var text = $("input").value.trim();
+    if (!text || busy) return;
+    busy = true; $("send").disabled = true;
+    addMessage("user", text);
+    $("input").value = "";
+    var bubble = addMessage("sam", "Sam is thinking\u2026");
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 120000);
+    try {
+      var response = await fetch("/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+        body: JSON.stringify({ message: text }),
+        signal: controller.signal
+      });
+      var data = null;
+      try { data = await response.json(); } catch (e) {}
+      bubble.textContent = "";
+      if (response.status === 401) {
+        bubble.textContent = "That token was not accepted. Please enter it again.";
+        store.del("samToken"); token = ""; show(false);
+      } else if (!response.ok) {
+        bubble.textContent = errorText(data, response.status);
+      } else {
+        addLinked(bubble, data.reply);
+        if ($("speakOn").checked) speak(data.spoken || data.reply);
+      }
+    } catch (error) {
+      bubble.textContent = error.name === "AbortError"
+        ? "Sam took too long to answer."
+        : "Could not reach Sam. Is your Mac on, awake and running Sam?";
+    } finally {
+      clearTimeout(timer);
+      busy = false; $("send").disabled = false;
+      $("log").lastElementChild && $("log").lastElementChild.scrollIntoView({ block: "end" });
+    }
+  }
+
+  $("tokenSave").addEventListener("click", function () {
+    var value = $("tokenInput").value.trim();
+    if (!value) return;
+    token = value; store.set("samToken", token); $("tokenInput").value = ""; show(true);
+  });
+  $("tokenInput").addEventListener("keydown", function (e) { if (e.key === "Enter") $("tokenSave").click(); });
+  $("signOut").addEventListener("click", function () { store.del("samToken"); token = ""; show(false); });
+  $("send").addEventListener("click", send);
+  $("speakOn").checked = store.get("samSpeak") === "1";
+  $("speakOn").addEventListener("change", function () {
+    store.set("samSpeak", $("speakOn").checked ? "1" : "0");
+    if (!$("speakOn").checked && "speechSynthesis" in window) window.speechSynthesis.cancel();
+  });
+
+  show(Boolean(token));
+})();
+</script>
+</body>
+</html>
