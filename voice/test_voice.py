@@ -1,12 +1,14 @@
-
 """
 Sam - Voice Engine Test
 
 Tests microphone recording and speech recognition.
+
+Run from the project folder:
+    .venv/bin/python -m voice.test_voice
 """
 
-from microphone import record_audio
-from speech_to_text import SpeechToText
+from voice.microphone import record_audio
+from voice.speech_to_text import SpeechToText
 
 
 def main():
@@ -17,7 +19,11 @@ def main():
 
     print("\nSam is ready!")
 
-    audio = record_audio(duration=7)
+    audio = record_audio()
+
+    if len(audio) == 0:
+        print("\nNo speech detected.")
+        return
 
     print("\nSam is processing your voice...")
 
