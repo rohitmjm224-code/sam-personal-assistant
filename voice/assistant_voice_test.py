@@ -8,6 +8,9 @@ responds and speaks.
 Run from the project folder:
     .venv/bin/python -m voice.assistant_voice_test         # always listening
     .venv/bin/python -m voice.assistant_voice_test --wake  # say "Hey Sam" first
+    .venv/bin/python -m voice.assistant_voice_test --wake --debug  # also show
+        what Sam hears on standby (it prints everything it hears, so use it
+        only briefly)
 """
 
 import argparse
@@ -29,13 +32,21 @@ FOLLOW_UP_SECONDS = 6
 # In standby, how long one listening cycle lasts before starting again.
 STANDBY_CYCLE_SECONDS = 60
 
+# Wake mode uses a larger Whisper model and, on standby only, a hint that
+# "Hey Sam" may be said. In the voice.wake_lab test, the base model with no
+# hint heard "Hey Sam" 0 times out of 5, and this setting heard it 5 of 5.
+WAKE_MODEL = "small.en"
+WAKE_HINT = "Hey Sam."
 
-def main(wake_word=False):
+
+def main(wake_word=False, debug=False):
 
     print("\nInitializing Sam...")
 
     # Initialize all engines once.
-    speech_engine = SpeechToText()
+    speech_engine = SpeechToText(
+        model_size=WAKE_MODEL if wake_word else "base"
+    )
     speech_output = TextToSpeech()
     ai_engine = AIEngine()
     search_engine = WebSearch()
@@ -53,7 +64,11 @@ def main(wake_word=False):
 
     if wake_word:
         print("Say 'Hey Sam' to wake me. Press Control+C to quit.")
-        print("Speech without 'Hey Sam' is ignored and not printed or kept.")
+
+        if debug:
+            print("DEBUG ON: everything Sam hears on standby is printed.")
+        else:
+            print("Speech without 'Hey Sam' is ignored and not printed or kept.")
     else:
         print("Ask me anything. I can search the web.")
         print("Say 'Goodbye Sam' or 'Stop listening' to exit.")
@@ -70,7 +85,7 @@ def main(wake_word=False):
 
             audio = record_audio(
                 max_wait=STANDBY_CYCLE_SECONDS,
-                verbose=False
+                verbose=debug
             )
 
         else:
@@ -104,11 +119,24 @@ def main(wake_word=False):
             time.sleep(0.5)
             continue
 
-        user_message = (speech_engine.transcribe(audio) or "").strip()
+        on_standby = wake_word and not listening
+
+        user_message = (
+            speech_engine.transcribe(
+                audio,
+                prompt=WAKE_HINT if on_standby else None
+            ) or ""
+        ).strip()
 
         if wake_word:
 
             found, command = find_wake_phrase(user_message)
+
+            if debug and not listening:
+                print(
+                    f"[debug] Heard: {user_message!r} -> "
+                    f"{'wake phrase found' if found else 'no wake phrase'}"
+                )
 
             # Not meant for Sam: nothing is printed or kept.
             if not listening and not found:
@@ -173,13 +201,19 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description="Sam voice assistant")
     parser.add_argument(
+        "--debug",
+        action="store_true",
+        help="in wake mode, print what Sam hears on standby"
+    )
+    parser.add_argument(
         "--wake",
         action="store_true",
         help='only respond to speech that starts with "Hey Sam"'
     )
 
     try:
-        main(wake_word=parser.parse_args().wake)
+        arguments = parser.parse_args()
+        main(wake_word=arguments.wake, debug=arguments.debug)
 
     except KeyboardInterrupt:
         print("\n\nSam has shut down.")

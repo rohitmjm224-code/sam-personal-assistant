@@ -10,7 +10,7 @@ A personal assistant written in Python that you can talk to by voice, by typing,
 - Conversations with an AI model (Groq, `openai/gpt-oss-20b`, through the OpenAI SDK)
 - Long-term memory in SQLite: "Remember that…", "What do you remember?", "Forget that…" (asks for confirmation)
 - Web search (Tavily) for current information. Answers are **sentences copied from the pages, with their titles and links**. Python does the copying, so the model cannot invent a quote, title or link.
-- Optional "Hey Sam" mode (`--wake`). Sam transcribes each phrase on your Mac with Whisper and acts only if it starts with "Hey Sam"; other speech is dropped without being printed or kept. This is a text check, not a dedicated wake-word engine, so it uses more CPU, can miss or mishear the phrase, and does not hear speech while Sam is busy
+- Optional "Hey Sam" mode (`--wake`). Sam transcribes each phrase on your Mac with a larger Whisper model (`small.en`, about 460 MB, downloaded on first use) that is told to expect "Hey Sam", and acts only if the text starts with it; other speech is dropped without being printed or kept. In a test on one speaker, the plain `base` model heard "Hey Sam" 0 times in 5 and this setup heard it 5 times in 5, so wake mode needs the larger model. `python -m voice.wake_lab` repeats that comparison This is a text check, not a dedicated wake-word engine, so it uses more CPU, can miss or mishear the phrase, and does not hear speech while Sam is busy
 - The same assistant behind the voice app, a typed chat, and a FastAPI backend
 
 ## What the web answers do and do not guarantee

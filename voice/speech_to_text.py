@@ -14,19 +14,23 @@ from faster_whisper import WhisperModel
 
 class SpeechToText:
 
-    def __init__(self):
-        print("Loading Whisper model...")
+    def __init__(self, model_size="base"):
+        print(f"Loading Whisper model ({model_size})...")
 
         self.model = WhisperModel(
-            "base",
+            model_size,
             device="cpu",
             compute_type="int8"
         )
 
         print("Whisper model loaded successfully!")
 
-    def transcribe(self, audio, sample_rate=16000):
-        """Convert audio samples into text."""
+    def transcribe(self, audio, sample_rate=16000, prompt=None):
+        """
+        Convert audio samples into text.
+
+        prompt is an optional hint about what may be said, such as a name.
+        """
 
         # Convert floating-point audio to 16-bit PCM.
         audio = np.asarray(audio, dtype=np.float32)
@@ -47,7 +51,8 @@ class SpeechToText:
             segments, info = self.model.transcribe(
                 temp_file.name,
                 beam_size=5,
-                vad_filter=True
+                vad_filter=True,
+                initial_prompt=prompt
             )
 
             recognized_text = " ".join(

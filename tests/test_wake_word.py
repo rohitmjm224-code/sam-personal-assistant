@@ -99,7 +99,7 @@ class MicrophoneTests(unittest.TestCase):
 
 class WakeModeAppTests(unittest.TestCase):
 
-    def run_app(self, wake_word, heard):
+    def run_app(self, wake_word, heard, debug=False):
         """heard: list of transcripts; None means silence."""
         try:
             import voice.assistant_voice_test as assistant
@@ -128,7 +128,9 @@ class WakeModeAppTests(unittest.TestCase):
             sam = fakes["Assistant"].return_value
             sam.handle.side_effect = lambda message: f"ANSWER:{message}"
 
-            assistant.main(wake_word=wake_word)
+            assistant.main(wake_word=wake_word, debug=debug)
+
+            self.fakes = fakes
 
             speak = fakes["TextToSpeech"].return_value.speak
             return sam.handle.call_args_list, speak.call_args_list, \
@@ -173,6 +175,44 @@ class WakeModeAppTests(unittest.TestCase):
         self.assertEqual(mic_calls[0].kwargs, {"max_wait": 60, "verbose": False})
         self.assertEqual(mic_calls[1].kwargs, {"max_wait": 6})
         self.assertEqual(mic_calls[2].kwargs, {"max_wait": 60, "verbose": False})
+
+    def test_debug_mode_shows_what_standby_heard(self):
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            # run_app redirects output itself, so capture through print.
+            with mock.patch("builtins.print", wraps=lambda *a, **k: printed.write(" ".join(map(str, a)) + "\n")):
+                _, _, mic_calls = self.run_app(True, [
+                    "Hey Sem what time is it", "Hey Sam goodbye",
+                ], debug=True)
+        self.assertIn("[debug] Heard: 'Hey Sem what time is it' -> no wake phrase",
+                      printed.getvalue())
+        self.assertEqual(mic_calls[0].kwargs, {"max_wait": 60, "verbose": True})
+
+    def test_debug_mode_is_silent_when_off(self):
+        printed = io.StringIO()
+        with mock.patch("builtins.print", wraps=lambda *a, **k: printed.write(" ".join(map(str, a)) + "\n")):
+            self.run_app(True, ["private talk", "Hey Sam goodbye"])
+        self.assertNotIn("private talk", printed.getvalue())
+
+    def test_wake_mode_uses_the_larger_model_and_hints_only_on_standby(self):
+        self.run_app(True, [
+            "Hey Sam, hello",       # heard on standby: hint
+            "and another thing",    # follow-up: no hint
+            None,                   # silence: back to standby
+            "Hey Sam goodbye",      # standby again: hint
+        ])
+        model = self.fakes["SpeechToText"].call_args.kwargs["model_size"]
+        self.assertEqual(model, "small.en")
+        calls = self.fakes["SpeechToText"].return_value.transcribe.call_args_list
+        self.assertEqual([c.kwargs["prompt"] for c in calls],
+                         ["Hey Sam.", None, "Hey Sam."])
+
+    def test_normal_mode_keeps_the_base_model_and_no_hint(self):
+        self.run_app(False, ["hello there", "goodbye"])
+        model = self.fakes["SpeechToText"].call_args.kwargs["model_size"]
+        self.assertEqual(model, "base")
+        calls = self.fakes["SpeechToText"].return_value.transcribe.call_args_list
+        self.assertEqual({c.kwargs["prompt"] for c in calls}, {None})
 
     def test_normal_mode_is_unchanged(self):
         handled, _, mic_calls = self.run_app(False, ["hello there", "goodbye"])
