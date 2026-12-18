@@ -187,6 +187,36 @@ class EvidenceTests(unittest.TestCase):
             ["How old is Narendra Modi?", "Narendra Modi turns 76 now."]
         )
 
+    def test_spoken_version_is_short_but_attributed(self):
+        results = [
+            page("The launch is in May.", "https://www.example.com/a", "A"),
+            page("The launch is in June.", "https://example.org/b", "B"),
+        ]
+        answer = self.ask(results, [1, 2])
+        self.assertIn("According to example.com: The launch is in May.",
+                      answer.spoken)
+        self.assertIn("According to example.org: The launch is in June.",
+                      answer.spoken)
+        self.assertNotIn("Published", answer.spoken)
+        self.assertNotIn("https://", answer.spoken)
+        self.assertIn("Published:", answer)
+
+    def test_spoken_version_reads_one_quote_per_page_first(self):
+        results = [
+            page("The launch is in May. The venue is in Paris.",
+                 "https://example.com/a", "A"),
+            page("The launch is in June.", "https://example.org/b", "B"),
+        ]
+        answer = self.ask(results, [1, 2, 3])
+        self.assertIn("May.", answer.spoken)
+        self.assertIn("June.", answer.spoken)
+        self.assertNotIn("Paris", answer.spoken)
+        self.assertIn("There is 1 more quote on screen.", answer.spoken)
+
+    def test_refusals_have_no_shorter_version(self):
+        answer = self.ask([], [1])
+        self.assertIsNone(getattr(answer, "spoken", None))
+
     def test_wrapped_lines_are_joined(self):
         self.assertEqual(
             self.sentences("The launch\nis in May."),

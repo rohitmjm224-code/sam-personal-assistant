@@ -109,6 +109,14 @@ class AssistantTests(unittest.TestCase):
             reply = api.chat(api.ChatRequest(message="Remember I like tea"))
         self.assertIn("I like tea", reply.reply)
 
+    def test_short_version_is_spoken_and_full_text_printed(self):
+        from voice.text_to_speech import TextToSpeech
+        with mock.patch("subprocess.run") as run, \
+                mock.patch("builtins.print") as printed:
+            TextToSpeech().speak("Long answer\nhttps://x.org", spoken="Short.")
+        self.assertEqual(run.call_args.args[0], ["say", "Short."])
+        self.assertIn("Long answer", str(printed.call_args_list))
+
     def test_links_are_not_read_aloud(self):
         from voice.text_to_speech import TextToSpeech
         with mock.patch("subprocess.run") as run:

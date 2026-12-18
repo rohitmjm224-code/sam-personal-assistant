@@ -10,11 +10,23 @@ import json
 import os
 import re
 from datetime import datetime
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 from openai import OpenAI
 
 from database.memory import Memory
+
+
+class Reply(str):
+    """
+    Text for the screen. It works as a normal string everywhere.
+
+    The optional .spoken attribute holds a shorter version for reading
+    aloud, so the voice app never has to take the text apart.
+    """
+
+    spoken = None
 
 
 class AIEngine:
@@ -626,7 +638,42 @@ class AIEngine:
                 f'{item["url"]}'
             )
 
-        return "\n".join(lines)
+        reply = Reply("\n".join(lines))
+        reply.spoken = self._spoken_summary(chosen, evidence)
+
+        return reply
+
+    @staticmethod
+    def _spoken_summary(chosen, evidence):
+        """A short version to read aloud. The screen keeps the full answer."""
+
+        # Prefer one quote from each page, so disagreements stay audible.
+        first_per_page, others, seen = [], [], set()
+
+        for number in chosen:
+            url = evidence[number]["url"]
+            (others if url in seen else first_per_page).append(number)
+            seen.add(url)
+
+        read_aloud = (first_per_page + others)[:2]
+
+        parts = ["Here is what the pages say. I haven't verified it."]
+
+        for number in read_aloud:
+            item = evidence[number]
+            site = urlparse(item["url"]).netloc.removeprefix("www.")
+            parts.append(f'According to {site}: {item["sentence"]}')
+
+        extra = len(chosen) - len(read_aloud)
+
+        if extra == 1:
+            parts.append("There is 1 more quote on screen.")
+        elif extra > 1:
+            parts.append(f"There are {extra} more quotes on screen.")
+
+        parts.append("The sources and links are on screen.")
+
+        return " ".join(parts)
 
     def _remember_exchange(self, user_message, answer):
         """Keep the latest messages for follow-up questions."""

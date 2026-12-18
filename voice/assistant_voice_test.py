@@ -89,7 +89,11 @@ def main():
         # Speak the answer.
         if answer and answer.strip():
 
-            speech_output.speak(answer)
+            # Web answers carry a shorter version to read aloud.
+            speech_output.speak(
+                answer,
+                spoken=getattr(answer, "spoken", None)
+            )
 
         else:
 
