@@ -36,8 +36,9 @@ def page(text, url="https://example.com/a", title="Page A",
 class FakeGroq:
     """Stands in for the Groq client and records what it was sent."""
 
-    def __init__(self, reply):
+    def __init__(self, reply, sequence=None):
         self.reply = reply
+        self.sequence = list(sequence) if sequence else None
         self.calls = []
         self.chat = SimpleNamespace(
             completions=SimpleNamespace(create=self.create)
@@ -45,9 +46,10 @@ class FakeGroq:
 
     def create(self, **request):
         self.calls.append(request)
-        if isinstance(self.reply, Exception):
-            raise self.reply
-        message = SimpleNamespace(content=self.reply, refusal=None)
+        reply = self.sequence.pop(0) if self.sequence else self.reply
+        if isinstance(reply, Exception):
+            raise reply
+        message = SimpleNamespace(content=reply, refusal=None)
         choice = SimpleNamespace(message=message, finish_reason="stop")
         return SimpleNamespace(choices=[choice], usage=None, model="fake")
 
@@ -259,6 +261,40 @@ class EvidenceTests(unittest.TestCase):
         sent = self.engine.client.calls[0]["messages"][1]["content"]
         self.assertIn("Previous question (context only): Who leads it?", sent)
         self.assertEqual(len(self.engine.conversation_history), 4)
+
+    # --- Groq's occasional "model called a tool" error ---
+
+    TOOL_GLITCH = RuntimeError(
+        "Error code: 400 - Tool choice is none, but model called a tool"
+    )
+
+    def test_tool_glitch_is_retried_for_direct_answers(self):
+        self.engine.client = FakeGroq(None, [self.TOOL_GLITCH, "Paris."])
+        self.assertEqual(self.engine.generate_response("Capital of France?"),
+                         "Paris.")
+        self.assertEqual(len(self.engine.client.calls), 2)
+
+    def test_tool_glitch_is_retried_when_choosing_evidence(self):
+        self.engine.client = FakeGroq(
+            None, [self.TOOL_GLITCH, self.TOOL_GLITCH, '{"ids": [1]}']
+        )
+        answer = self.engine.generate_response(
+            "When is the launch?",
+            web_results=[page("The launch is in May.")]
+        )
+        self.assertIn("The launch is in May.", answer)
+        self.assertEqual(len(self.engine.client.calls), 3)
+
+    def test_persistent_tool_glitch_stops_after_three_attempts(self):
+        self.engine.client = FakeGroq(self.TOOL_GLITCH)
+        answer = self.engine.generate_response("Capital of France?")
+        self.assertIn("technical problem", answer)
+        self.assertEqual(len(self.engine.client.calls), 3)
+
+    def test_other_errors_are_not_retried(self):
+        self.engine.client = FakeGroq(RuntimeError("429 rate limit"))
+        self.engine.generate_response("Capital of France?")
+        self.assertEqual(len(self.engine.client.calls), 1)
 
     def test_direct_question_still_works(self):
         self.engine.client = FakeGroq("Hello there!")

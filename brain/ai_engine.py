@@ -106,6 +106,32 @@ class AIEngine:
 
         return message in direct_messages
 
+    # Groq's gpt-oss models sometimes try to call a tool even though Sam
+    # defines none, and Groq answers with a 400 error. The failure is
+    # intermittent, so a new attempt usually works.
+    TOOL_ERROR_TEXT = ("model called a tool", "tool_use_failed")
+    MAX_ATTEMPTS = 3
+
+    def _create_completion(self, **request):
+        """Call the model, trying again only for that specific error."""
+
+        for attempt in range(1, self.MAX_ATTEMPTS + 1):
+            try:
+                return self.client.chat.completions.create(**request)
+
+            except Exception as error:
+                known_glitch = any(
+                    text in str(error) for text in self.TOOL_ERROR_TEXT
+                )
+
+                if not known_glitch or attempt == self.MAX_ATTEMPTS:
+                    raise
+
+                print(
+                    f"The model tried to use a tool (attempt {attempt}). "
+                    "Trying again..."
+                )
+
     @staticmethod
     def _mentions(terms, text):
         """Match whole words, so 'news' does not match 'newsletter'."""
@@ -147,7 +173,7 @@ class AIEngine:
         )
 
         try:
-            response = self.client.chat.completions.create(
+            response = self._create_completion(
                 model=self.model,
                 messages=[
                     {
@@ -355,7 +381,7 @@ class AIEngine:
 
         try:
 
-            response = self.client.chat.completions.create(
+            response = self._create_completion(
                 model=self.model,
                 messages=messages,
                 temperature=0,
@@ -561,7 +587,7 @@ class AIEngine:
             }
         ]
 
-        response = self.client.chat.completions.create(
+        response = self._create_completion(
             model=self.model,
             messages=messages,
             temperature=0,
@@ -883,7 +909,7 @@ class AIEngine:
 
         try:
 
-            response = self.client.chat.completions.create(
+            response = self._create_completion(
                 model=self.model,
                 messages=messages,
                 temperature=0.4,
