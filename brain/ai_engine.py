@@ -393,9 +393,13 @@ class AIEngine:
     def _split_sentences(text):
         """Split extracted page text into whole sentences."""
 
-        # Remove Markdown images and keep only the text of links.
+        # Remove Markdown images and footnote links, and keep only the
+        # text of other links. Link text may contain escaped brackets.
+        link_text = r"((?:\\.|[^\]\\])*)"
         text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", text)
-        text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
+        text = re.sub(r"\[" + link_text + r"\]\(#[^)]*\)", "", text)
+        text = re.sub(r"\[" + link_text + r"\]\([^)]*\)", r"\1", text)
+        text = re.sub(r"\\([\[\]()*_#])", r"\1", text)
         text = text.replace("**", "").replace("__", "")
 
         # A full stop after one of these usually does not end a sentence.

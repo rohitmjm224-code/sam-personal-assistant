@@ -35,6 +35,20 @@ class SourceSelectionTests(unittest.TestCase):
         ):
             self.assertEqual(self.classify(url), "user-submitted Q&A", url)
 
+    def test_question_pages_on_unlisted_sites_are_labelled(self):
+        self.assertEqual(
+            self.classify("https://testbook.com/question-answer/the-current-president-of-france-2025-is--6882c06c"),
+            "user-submitted Q&A"
+        )
+        self.assertEqual(
+            self.classify("https://example.org/question/12345"),
+            "user-submitted Q&A"
+        )
+        self.assertEqual(
+            self.classify("https://stackoverflow.com/questions/1/how-to"),
+            "other"
+        )
+
     def test_other_sites_keep_their_labels(self):
         self.assertEqual(self.classify("https://www.pmindia.gov.in/en/"), "government")
         self.assertEqual(self.classify("https://www.bbc.com/news/x"), "news/reporting")

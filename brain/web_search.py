@@ -107,9 +107,17 @@ class WebSearch:
         # Anyone can post on these sites, and nobody checks the answers.
         qa_names = {
             "brainly", "edurev", "quora", "chegg", "coursehero", "studocu",
-            "doubtnut", "askfilo", "answers",
+            "doubtnut", "askfilo", "answers", "testbook",
         }
         if qa_names & set(domain.split(".")):
+            return "user-submitted Q&A"
+
+        # Pages such as /question/123 or /question-answer/... on other
+        # sites. Programming help sites are left alone.
+        path = urlparse(url).path.lower()
+        if re.search(r"/(?:question|questions|question-answer)/", path) and not (
+            domain.endswith(("stackoverflow.com", "stackexchange.com"))
+        ):
             return "user-submitted Q&A"
 
         news_domains = (

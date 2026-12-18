@@ -169,6 +169,18 @@ class EvidenceTests(unittest.TestCase):
         text = "It is false that the U.S. Government and Dr. Rao agreed."
         self.assertEqual(self.sentences(text), [text])
 
+    def test_wikipedia_footnote_links_are_removed(self):
+        text = (
+            "Emmanuel Macron[\\[b\\]](#cite_note-2) (born 1977) is a "
+            "[French](https://en.wikipedia.org/wiki/France) politician "
+            "who has served as President since 2017."
+        )
+        self.assertEqual(
+            self.sentences(text),
+            ["Emmanuel Macron (born 1977) is a French politician "
+             "who has served as President since 2017."]
+        )
+
     def test_glued_question_is_split_from_the_next_sentence(self):
         self.assertEqual(
             self.sentences("How old is Narendra Modi?Narendra Modi turns 76 now."),
