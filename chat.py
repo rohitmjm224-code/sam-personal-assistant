@@ -7,6 +7,7 @@ Run from the project folder:
 
 from brain.ai_engine import AIEngine
 from brain.assistant import Assistant, is_exit_command
+from brain.drawing import save_sketch
 from brain.web_search import WebSearch
 
 
@@ -25,7 +26,13 @@ def main():
             break
 
         if message:
-            print(f"\nSam: {sam.handle(message)}")
+            answer = sam.handle(message, screen=True)
+            print(f"\nSam: {answer}")
+
+            svg = getattr(answer, "svg", None)
+            if svg:
+                path = save_sketch(svg, getattr(answer, "title", None))
+                print(f"(Saved to {path})")
 
     print("\nGoodbye!")
 

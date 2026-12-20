@@ -90,6 +90,8 @@ class ChatResponse(BaseModel):
     reply: str
     # A shorter version for reading aloud, when there is one.
     spoken: str | None = None
+    # A cleaned SVG sketch to show as an image, when Sam drew one.
+    svg: str | None = None
 
 
 @app.get("/")
@@ -147,7 +149,7 @@ def chat(request: ChatRequest):
         )
 
     with chat_lock:
-        reply = assistant.handle(message)
+        reply = assistant.handle(message, screen=True)
 
     if not reply:
         raise HTTPException(
@@ -155,4 +157,8 @@ def chat(request: ChatRequest):
             detail="Sam's AI engine returned an empty response.",
         )
 
-    return ChatResponse(reply=reply, spoken=getattr(reply, "spoken", None))
+    return ChatResponse(
+        reply=reply,
+        spoken=getattr(reply, "spoken", None),
+        svg=getattr(reply, "svg", None),
+    )

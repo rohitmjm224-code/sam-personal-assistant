@@ -74,6 +74,9 @@ class EvidenceTests(unittest.TestCase):
             self.addCleanup(patch.stop)
 
         self.engine = AIEngine()
+        # These tests cover the quotes-only style. Written answers have
+        # their own tests in test_written_answers.py.
+        self.engine.written_answers = False
 
     def ask(self, results, reply, question="What happened?"):
         """Ask a web question; reply is what the fake model returns."""

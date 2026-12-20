@@ -23,6 +23,7 @@ from voice.wake_word import find_wake_phrase
 
 from brain.ai_engine import AIEngine
 from brain.assistant import Assistant, is_exit_command
+from brain.drawing import save_sketch
 from brain.web_search import WebSearch
 
 # After Sam answers in wake mode, how long Sam waits for a follow-up
@@ -178,6 +179,13 @@ def main(wake_word=False, debug=False):
         print("\nSam is thinking...")
 
         answer = sam.handle(user_message)
+
+        # Sketches are saved and opened on this Mac.
+        svg = getattr(answer, "svg", None)
+
+        if svg:
+            path = save_sketch(svg, getattr(answer, "title", None))
+            print(f"(Sketch saved to {path})")
 
         # Speak the answer.
         if answer and answer.strip():

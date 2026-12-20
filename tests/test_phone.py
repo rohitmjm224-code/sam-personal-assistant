@@ -28,9 +28,15 @@ TOKEN = "t" * 32
 
 
 class FakeAssistant:
-    def handle(self, message):
+    def __init__(self):
+        self.screen_flags = []
+
+    def handle(self, message, screen=False):
+        self.screen_flags.append(screen)
         reply = Reply(f"ANSWER:{message}\nhttps://example.com/a")
         reply.spoken = "short version"
+        if message.startswith("draw"):
+            reply.svg = "<svg xmlns='http://www.w3.org/2000/svg'></svg>"
         return reply
 
 
@@ -61,6 +67,15 @@ class TokenTests(unittest.TestCase):
         self.assertEqual(response.json()["reply"],
                          "ANSWER:hello\nhttps://example.com/a")
         self.assertEqual(response.json()["spoken"], "short version")
+
+    def test_chat_asks_for_screen_style_answers_and_returns_sketches(self):
+        assistant = FakeAssistant()
+        with mock.patch.object(api.app.state, "assistant", assistant):
+            plain = self.chat(message="hello").json()
+            drawn = self.chat(message="draw a cat").json()
+        self.assertEqual(assistant.screen_flags, [True, True])
+        self.assertIsNone(plain["svg"])
+        self.assertTrue(drawn["svg"].startswith("<svg"))
 
     def test_wrong_missing_or_malformed_token_is_refused(self):
         self.assertEqual(self.chat(token="wrong" * 8).status_code, 401)
@@ -102,6 +117,10 @@ class PageSafetyTests(unittest.TestCase):
     def test_page_loads_nothing_from_other_sites(self):
         self.assertNotRegex(self.html, r'(src|href)="https?://')
         self.assertNotIn("<script src", self.html)
+
+    def test_page_shows_sketches_as_images_not_inline_markup(self):
+        self.assertIn("data:image/svg+xml", self.html)
+        self.assertIn('document.createElement("img")', self.html)
 
     def test_page_sends_the_token_as_a_bearer_header(self):
         self.assertIn('"Authorization": "Bearer " + token', self.html)

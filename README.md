@@ -7,15 +7,18 @@ A personal assistant written in Python that you can talk to by voice, by typing,
 ## What works
 
 - Speech recognition (faster-whisper) and spoken replies (macOS `say`)
-- Conversations with an AI model (Groq, `openai/gpt-oss-20b`, through the OpenAI SDK)
+- Conversations with an AI model on Groq, through the OpenAI SDK. The model is chosen by `GROQ_MODEL` in `.env`: `openai/gpt-oss-20b` is the fast, small default and `openai/gpt-oss-120b` is a larger one that is better at hard problems but slower. In typed chat and on the phone page Sam gives longer, formatted answers (working for maths, code in code blocks); voice answers stay short.
 - Long-term memory in SQLite: "Remember that…", "What do you remember?", "Forget that…" (asks for confirmation)
-- Web search (Tavily) for current information. Answers are **sentences copied from the pages, with their titles and links**. Python does the copying, so the model cannot invent a quote, title or link.
+- Web search (Tavily) for current information. By default Sam writes a short answer in which every part cites numbered quotes, and shows those exact quotes, titles, dates and links underneath. Python checks that each citation is a real quote and that every number and name in the answer appears in the cited quotes, and drops any part that fails. Set `SAM_WEB_ANSWER_STYLE=quotes` in `.env` to show only the quotes, with no written answer.
+- Sketches: say or type "draw a lighthouse", "sketch ..." or "/draw ...". The model writes an SVG drawing, Python rebuilds it from a short list of harmless shapes (scripts, images, links and styles are removed), and it is shown on the phone page, or saved to `~/Pictures/Sam sketches` and opened on your Mac from typed chat and voice. Drawings are simple line art, not photographs, and quality depends on the model.
 - Optional "Hey Sam" mode (`--wake`). Sam transcribes each phrase on your Mac with a larger Whisper model (`small.en`, about 460 MB, downloaded on first use) that is told to expect "Hey Sam", and acts only if the text starts with it; other speech is dropped without being printed or kept. In a test on one speaker, the plain `base` model heard "Hey Sam" 0 times in 5 and this setup heard it 5 times in 5, so wake mode needs the larger model. `python -m voice.wake_lab` repeats that comparison This is a text check, not a dedicated wake-word engine, so it uses more CPU, can miss or mishear the phrase, and does not hear speech while Sam is busy
 - The same assistant behind the voice app, a typed chat, and a FastAPI backend
 
-## What the web answers do and do not guarantee
+## What the answers do and do not guarantee
 
-Sam shows what the retrieved pages say. It does **not** check that the pages are correct, and it can pick a sentence that is less relevant than it looks. Always check the links for anything important. Sites known for user-submitted answers are only used when nothing else is found; that list is a rule of thumb, not a credibility score.
+**Web answers.** The written answer is AI-generated. The checks catch invented quotes, links, numbers and names, but they cannot prove that a quote really supports the wording, and they cannot tell whether the pages themselves are correct. Negations ("not", "denied") are not checked. Always read the quotes and open the links for anything important. Sites known for user-submitted answers are only used when nothing else is found; that list is a rule of thumb, not a credibility score.
+
+**Answers without a web search** come from the model's own knowledge. They carry no sources and can be wrong, especially for recent events, exact figures and hard maths or code. Sam searches the web for questions that look like they need current information, but that decision is not perfect.
 
 ## Using Sam from your phone (Android or iPhone, through a web page)
 

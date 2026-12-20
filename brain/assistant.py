@@ -7,6 +7,8 @@ memory commands, search routing, web search, then the answer.
 
 import re
 
+from brain.drawing import drawing_subject
+
 EXIT_COMMANDS = {
     "goodbye", "goodbye sam", "good bye", "good bye sam", "good by",
     "good by sam", "bye", "bye sam", "by sam", "stop listening",
@@ -78,8 +80,13 @@ class Assistant:
         # A memory waiting for the user to confirm its deletion.
         self.pending_memory = None
 
-    def handle(self, message):
-        """Take one message and return Sam's reply."""
+    def handle(self, message, screen=False):
+        """
+        Take one message and return Sam's reply.
+
+        screen=True is for typed chat and the phone page, where longer,
+        formatted answers make sense. Voice keeps answers short.
+        """
         message = (message or "").strip()
 
         if not message:
@@ -104,7 +111,13 @@ class Assistant:
             facts = [item[1].strip().rstrip(".!? ") for item in memories]
             return "Here's what I remember about you. " + ". ".join(facts) + "."
 
-        return self._answer(message)
+        subject = drawing_subject(message)
+        if subject is not None:
+            if not subject:
+                return "What would you like me to draw?"
+            return self.engine.draw_sketch(subject, user_message=message)
+
+        return self._answer(message, screen)
 
     def _start_forget(self, forget_text):
         memories = self.engine.memory.get_all_memories()
@@ -147,7 +160,7 @@ class Assistant:
 
         return "Please say yes to delete the memory or no to keep it."
 
-    def _answer(self, message):
+    def _answer(self, message, screen=False):
         web_results = None
 
         if self.engine.should_search_web(message):
@@ -167,5 +180,6 @@ class Assistant:
 
         return self.engine.generate_response(
             message,
-            web_results=web_results
+            web_results=web_results,
+            screen=screen
         )
