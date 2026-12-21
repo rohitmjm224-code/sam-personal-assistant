@@ -94,6 +94,13 @@ class Assistant:
 
         memory_text = extract_memory_command(message)
         if memory_text:
+            known = {
+                _memory_key(item[1])
+                for item in self.engine.memory.get_all_memories()
+            }
+            if _memory_key(memory_text) in known:
+                return f"I already remember that: {memory_text}"
+
             self.engine.memory.save_memory(memory_text)
             return f"Okay, I'll remember this: {memory_text}"
 

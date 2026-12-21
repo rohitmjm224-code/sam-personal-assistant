@@ -100,30 +100,41 @@ class TokenTests(unittest.TestCase):
         page = self.client.get("/app")
         self.assertEqual(page.status_code, 200)
         self.assertIn("text/html", page.headers["content-type"])
-        self.assertEqual(page.headers["cache-control"], "no-store")
+        self.assertEqual(page.headers["cache-control"], "no-cache")
         self.assertNotIn(TOKEN, page.text)
 
 
 class PageSafetyTests(unittest.TestCase):
 
     def setUp(self):
-        self.html = (PROJECT / "app" / "web" / "index.html").read_text()
+        web = PROJECT / "app" / "web"
+        self.html = (web / "index.html").read_text()
+        self.js = (web / "app.js").read_text()
+        self.everything = self.html + self.js
 
     def test_page_never_builds_html_from_text(self):
         for risky in ("innerHTML", "outerHTML", "insertAdjacentHTML",
                       "document.write", "eval(", "new Function"):
-            self.assertNotIn(risky, self.html)
+            self.assertNotIn(risky, self.everything)
 
     def test_page_loads_nothing_from_other_sites(self):
-        self.assertNotRegex(self.html, r'(src|href)="https?://')
-        self.assertNotIn("<script src", self.html)
+        self.assertNotRegex(self.everything, r'(src|href)="https?://')
+        self.assertNotRegex(self.html, r'<script[^>]*src="https?://')
+        self.assertNotIn("importScripts", self.everything)
+
+    def test_page_works_under_a_strict_content_security_policy(self):
+        # No inline scripts, styles or event handlers: only /app.js runs.
+        self.assertEqual(re.findall(r"<script[^>]*>(.*?)</script>", self.html, re.S), [""])
+        self.assertNotRegex(self.html, r"\sstyle=")
+        self.assertNotRegex(self.html, r"\son[a-z]+=")
+        self.assertIn("img-src 'self' data:", __import__("app.security", fromlist=["x"]).CONTENT_SECURITY_POLICY)
 
     def test_page_shows_sketches_as_images_not_inline_markup(self):
-        self.assertIn("data:image/svg+xml", self.html)
-        self.assertIn('document.createElement("img")', self.html)
+        self.assertIn("data:image/svg+xml", self.js)
+        self.assertIn('document.createElement("img")', self.js)
 
     def test_page_sends_the_token_as_a_bearer_header(self):
-        self.assertIn('"Authorization": "Bearer " + token', self.html)
+        self.assertIn('"Authorization": "Bearer " + token', self.js)
 
 
 class LauncherTests(unittest.TestCase):

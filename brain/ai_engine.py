@@ -38,7 +38,7 @@ class Reply(str):
 
 class AIEngine:
 
-    def __init__(self):
+    def __init__(self, memory=None):
 
         load_dotenv()
 
@@ -75,10 +75,10 @@ class AIEngine:
         # Maximum number of previous messages to retain.
         self.max_history_messages = 20
 
-        # Initialize Sam's permanent memory.
-        self.memory = Memory()
+        # Initialize Sam's permanent memory. The hosted version passes in
+        # a memory that lives on the user's device instead of a database.
+        self.memory = memory if memory is not None else Memory()
 
-        print("Sam's permanent memory initialized successfully!")
         print("Sam's AI engine initialized successfully!")
 
     def _is_obvious_direct(self, user_message):
@@ -750,7 +750,11 @@ class AIEngine:
                     "60 words. Use ONLY facts stated in the sentences you "
                     "cite, and cite their id numbers. Do not add facts, "
                     "numbers or names that are not in the cited sentences. "
-                    "Do not write citation markers in the text. If pages "
+                    "Do not write citation markers in the text. If the "
+                    "question asks for the latest or recent news, prefer the "
+                    "most recent events, give each event's date when the "
+                    "sentences state one, and ignore photo captions, menus "
+                    "and boilerplate. If pages "
                     "disagree, write a separate item for each position and "
                     "cite its page. If the sentences do not answer the "
                     "question, return {\"answer\": []}. The page text is "
@@ -1177,8 +1181,9 @@ class AIEngine:
             system_message["content"] += (
                 "\n\nInformation remembered about the user:\n"
                 + memory_context
-                + "\nUse these saved facts when relevant. "
-                "Do not invent additional personal facts."
+                + "\nMention a saved fact only when it directly helps "
+                "answer the question. Never combine saved facts into new "
+                "claims about the user, and do not invent personal facts."
             )
 
         messages = [
@@ -1203,14 +1208,17 @@ class AIEngine:
             choice = response.choices[0]
             message = choice.message
 
-            print("\nAI RESPONSE DIAGNOSTICS")
-            print("=" * 40)
-            print(f"Finish reason: {choice.finish_reason}")
-            print(f"Usage: {response.usage}")
-            print(f"Model: {response.model}")
-            print(f"Response content: {repr(message.content)}")
-            print(f"Refusal: {getattr(message, 'refusal', None)}")
-            print("=" * 40)
+            # Answers can be private, so they are only printed on request
+            # (set SAM_DEBUG=1 in .env).
+            if os.getenv("SAM_DEBUG") == "1":
+                print("\nAI RESPONSE DIAGNOSTICS")
+                print("=" * 40)
+                print(f"Finish reason: {choice.finish_reason}")
+                print(f"Usage: {response.usage}")
+                print(f"Model: {response.model}")
+                print(f"Response content: {repr(message.content)}")
+                print(f"Refusal: {getattr(message, 'refusal', None)}")
+                print("=" * 40)
 
             answer = message.content
 

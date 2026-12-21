@@ -4,88 +4,39 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f172a">
+<meta name="description" content="Sam, your personal AI assistant">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <title>Sam</title>
-<style>
-  :root {
-    color-scheme: light dark;
-    --bg: #f6f7f9; --fg: #111827; --card: #ffffff; --line: #e5e7eb;
-    --muted: #6b7280; --user: #2563eb; --userfg: #ffffff; --link: #1d4ed8;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #0b0f17; --fg: #e5e7eb; --card: #161b26; --line: #252b38;
-      --muted: #9ca3af; --user: #3b82f6; --userfg: #ffffff; --link: #93c5fd;
-    }
-  }
-  * { box-sizing: border-box; }
-  html, body { height: 100%; margin: 0; }
-  body {
-    display: flex; flex-direction: column;
-    background: var(--bg); color: var(--fg);
-    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    padding: env(safe-area-inset-top, 0) 0 env(safe-area-inset-bottom, 0);
-  }
-  header {
-    display: flex; align-items: center; gap: 12px;
-    padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--card);
-  }
-  header h1 { font-size: 18px; margin: 0; flex: 1; }
-  header label { font-size: 14px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
-  button {
-    font: inherit; border: 0; border-radius: 10px; padding: 10px 16px;
-    background: var(--user); color: var(--userfg); cursor: pointer;
-  }
-  button.quiet { background: transparent; color: var(--muted); padding: 6px 8px; font-size: 14px; }
-  button:disabled { opacity: .5; }
-  #log { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-  .msg {
-    max-width: 88%; padding: 10px 14px; border-radius: 16px;
-    white-space: pre-wrap; overflow-wrap: anywhere;
-  }
-  .msg.user { align-self: flex-end; background: var(--user); color: var(--userfg); }
-  .msg.sam { align-self: flex-start; background: var(--card); border: 1px solid var(--line); white-space: normal; }
-  .msg a { color: var(--link); }
-  .msg p, .msg .h { margin: 0 0 8px; white-space: pre-wrap; }
-  .msg .h { font-weight: 600; }
-  .msg ul, .msg ol { margin: 0 0 8px; padding-left: 22px; }
-  .msg pre { margin: 0 0 8px; padding: 10px; border-radius: 10px; overflow-x: auto;
-             background: var(--bg); border: 1px solid var(--line); white-space: pre; }
-  .msg code { font: 14px/1.4 ui-monospace, Menlo, Consolas, monospace; }
-  .msg :last-child { margin-bottom: 0; }
-  .sketch { display: block; width: 100%; max-width: 420px; border-radius: 10px; margin: 6px 0; background: #fafafa; }
-  .save { font-size: 14px; }
-  .hint { color: var(--muted); font-size: 14px; text-align: center; }
-  #composer { display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); background: var(--card); }
-  textarea, input {
-    font: inherit; width: 100%; padding: 10px 12px; border-radius: 10px;
-    border: 1px solid var(--line); background: var(--bg); color: var(--fg);
-  }
-  textarea { resize: none; height: 46px; }
-  #login { margin: auto; width: min(420px, 92%); padding: 24px; background: var(--card);
-           border: 1px solid var(--line); border-radius: 16px; display: none; }
-  #login p { color: var(--muted); }
-  #login input { margin: 8px 0 14px; }
-  .hidden { display: none !important; }
-</style>
+<link rel="stylesheet" href="/style.css">
 </head>
 <body>
 
 <div id="login">
   <h1>Sam</h1>
-  <p>Enter your access token. It was shown on your Mac when you first ran
-     <code>app/phone.sh</code>. It is kept on this phone only.</p>
+  <p>Enter your access token. On your Mac it was shown by <code>app/phone.sh</code>;
+     on a hosted Sam it is the <code>SAM_API_TOKEN</code> value in your hosting
+     dashboard. It is kept on this device only.</p>
   <input id="tokenInput" type="password" autocomplete="off" placeholder="Access token">
   <button id="tokenSave">Continue</button>
 </div>
 
 <header id="top" class="hidden">
-  <h1>Sam</h1>
-  <label><input id="speakOn" type="checkbox" style="width:auto"> Read aloud</label>
+  <div class="title">
+    <h1>Sam</h1>
+    <div id="status" class="status"></div>
+  </div>
+  <button class="quiet hidden" id="install">Install app</button>
+  <button class="quiet" id="newChat">New chat</button>
+  <label class="speak"><input id="speakOn" type="checkbox"> Read aloud</label>
   <button class="quiet" id="signOut">Sign out</button>
 </header>
 
 <main id="log" class="hidden">
-  <div class="hint">Ask Sam anything. Tip: use the microphone on your keyboard to dictate.</div>
+  <div class="hint" id="hint">Ask Sam anything. Tip: use the microphone on your keyboard to dictate.</div>
 </main>
 
 <div id="composer" class="hidden">
@@ -93,201 +44,6 @@
   <button id="send">Send</button>
 </div>
 
-<script>
-(function () {
-  "use strict";
-
-  var $ = function (id) { return document.getElementById(id); };
-
-  // Browser storage can be unavailable, so every use is guarded.
-  var store = {
-    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
-    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
-    del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
-  };
-
-  var token = store.get("samToken") || "";
-  var busy = false;
-
-  // Text is always added with textContent and text nodes, never as HTML,
-  // because Sam's answers contain text copied from web pages.
-  function addLinked(el, text) {
-    var pattern = /https?:\/\/[^\s<>"')]+/g, last = 0, match;
-    while ((match = pattern.exec(text)) !== null) {
-      var url = match[0].replace(/[.,;:!?]+$/, "");
-      if (match.index > last) el.appendChild(document.createTextNode(text.slice(last, match.index)));
-      var a = document.createElement("a");
-      a.href = url; a.textContent = url; a.target = "_blank"; a.rel = "noopener noreferrer";
-      el.appendChild(a);
-      last = match.index + url.length;
-      pattern.lastIndex = last;
-    }
-    if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
-  }
-
-  // A small, safe Markdown reader: code blocks, headings, lists, **bold**,
-  // `code` and links. Everything is built from text nodes, never HTML.
-  function inline(el, text) {
-    var pattern = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(https?:\/\/[^\s<>"')]+)/g, last = 0, m;
-    while ((m = pattern.exec(text)) !== null) {
-      if (m.index > last) el.appendChild(document.createTextNode(text.slice(last, m.index)));
-      if (m[1]) {
-        var code = document.createElement("code");
-        code.textContent = m[1].slice(1, -1); el.appendChild(code);
-        last = m.index + m[1].length;
-      } else if (m[2]) {
-        var bold = document.createElement("strong");
-        bold.textContent = m[2].slice(2, -2); el.appendChild(bold);
-        last = m.index + m[2].length;
-      } else {
-        var url = m[3].replace(/[.,;:!?]+$/, "");
-        var a = document.createElement("a");
-        a.href = url; a.textContent = url; a.target = "_blank"; a.rel = "noopener noreferrer";
-        el.appendChild(a);
-        last = m.index + url.length;
-        pattern.lastIndex = last;
-      }
-    }
-    if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
-  }
-
-  function renderMarkdown(el, text) {
-    var lines = String(text).replace(/\r/g, "").split("\n"), i = 0, para = [];
-    var item = /^\s*(?:[-*]|\d+\.)\s+(.*)$/;
-    function flush() {
-      if (!para.length) return;
-      var p = document.createElement("p");
-      inline(p, para.join("\n")); el.appendChild(p); para = [];
-    }
-    while (i < lines.length) {
-      var line = lines[i];
-      if (/^```/.test(line)) {
-        flush();
-        var code = []; i++;
-        while (i < lines.length && !/^```/.test(lines[i])) { code.push(lines[i]); i++; }
-        i++;
-        var pre = document.createElement("pre"), inner = document.createElement("code");
-        inner.textContent = code.join("\n"); pre.appendChild(inner); el.appendChild(pre);
-        continue;
-      }
-      var heading = /^#{1,3}\s+(.*)$/.exec(line);
-      if (heading) {
-        flush();
-        var h = document.createElement("div"); h.className = "h";
-        inline(h, heading[1]); el.appendChild(h); i++;
-        continue;
-      }
-      if (item.test(line)) {
-        flush();
-        var list = document.createElement(/^\s*\d+\./.test(line) ? "ol" : "ul"), found;
-        while (i < lines.length && (found = item.exec(lines[i])) !== null) {
-          var li = document.createElement("li");
-          inline(li, found[1]); list.appendChild(li); i++;
-        }
-        el.appendChild(list);
-        continue;
-      }
-      if (line.trim() === "") { flush(); i++; continue; }
-      para.push(line); i++;
-    }
-    flush();
-  }
-
-  // Sketches are shown as images, so nothing inside them can run.
-  function addSketch(el, svg) {
-    var url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-    var img = document.createElement("img");
-    img.className = "sketch"; img.alt = "Sketch drawn by Sam"; img.src = url;
-    el.appendChild(img);
-    var save = document.createElement("a");
-    save.className = "save"; save.href = url; save.download = "sam-sketch.svg";
-    save.textContent = "Save sketch"; el.appendChild(save);
-  }
-
-  function addMessage(who, text) {
-    var div = document.createElement("div");
-    div.className = "msg " + who;
-    addLinked(div, text);
-    $("log").appendChild(div);
-    div.scrollIntoView({ block: "end" });
-    return div;
-  }
-
-  function show(loggedIn) {
-    ["top", "log", "composer"].forEach(function (id) { $(id).classList.toggle("hidden", !loggedIn); });
-    $("login").style.display = loggedIn ? "none" : "block";
-    if (loggedIn) $("input").focus(); else $("tokenInput").focus();
-  }
-
-  function speak(text) {
-    if (!("speechSynthesis" in window)) return;
-    var clean = String(text).replace(/https?:\/\/\S+/g, "").trim();
-    if (!clean) return;
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(new SpeechSynthesisUtterance(clean));
-  }
-
-  function errorText(data, status) {
-    var detail = data && data.detail;
-    return "Error " + status + (typeof detail === "string" ? ": " + detail : "");
-  }
-
-  async function send() {
-    var text = $("input").value.trim();
-    if (!text || busy) return;
-    busy = true; $("send").disabled = true;
-    addMessage("user", text);
-    $("input").value = "";
-    var bubble = addMessage("sam", "Sam is thinking\u2026");
-    var controller = new AbortController();
-    var timer = setTimeout(function () { controller.abort(); }, 120000);
-    try {
-      var response = await fetch("/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
-        body: JSON.stringify({ message: text }),
-        signal: controller.signal
-      });
-      var data = null;
-      try { data = await response.json(); } catch (e) {}
-      bubble.textContent = "";
-      if (response.status === 401) {
-        bubble.textContent = "That token was not accepted. Please enter it again.";
-        store.del("samToken"); token = ""; show(false);
-      } else if (!response.ok) {
-        bubble.textContent = errorText(data, response.status);
-      } else {
-        renderMarkdown(bubble, data.reply);
-        if (typeof data.svg === "string" && data.svg) addSketch(bubble, data.svg);
-        if ($("speakOn").checked) speak(data.spoken || data.reply);
-      }
-    } catch (error) {
-      bubble.textContent = error.name === "AbortError"
-        ? "Sam took too long to answer."
-        : "Could not reach Sam. Is your Mac on, awake and running Sam?";
-    } finally {
-      clearTimeout(timer);
-      busy = false; $("send").disabled = false;
-      $("log").lastElementChild && $("log").lastElementChild.scrollIntoView({ block: "end" });
-    }
-  }
-
-  $("tokenSave").addEventListener("click", function () {
-    var value = $("tokenInput").value.trim();
-    if (!value) return;
-    token = value; store.set("samToken", token); $("tokenInput").value = ""; show(true);
-  });
-  $("tokenInput").addEventListener("keydown", function (e) { if (e.key === "Enter") $("tokenSave").click(); });
-  $("signOut").addEventListener("click", function () { store.del("samToken"); token = ""; show(false); });
-  $("send").addEventListener("click", send);
-  $("speakOn").checked = store.get("samSpeak") === "1";
-  $("speakOn").addEventListener("change", function () {
-    store.set("samSpeak", $("speakOn").checked ? "1" : "0");
-    if (!$("speakOn").checked && "speechSynthesis" in window) window.speechSynthesis.cancel();
-  });
-
-  show(Boolean(token));
-})();
-</script>
+<script src="/app.js"></script>
 </body>
 </html>

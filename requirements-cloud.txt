@@ -1,0 +1,7 @@
+# Packages for the hosted web version of Sam (no microphone or speech libraries).
+# Versions match the ones Sam was developed and tested with.
+fastapi==0.168.1
+uvicorn==0.57.0
+openai==3.68.0
+python-dotenv==1.2.4
+tavily-python==0.8.5

@@ -1,0 +1,24 @@
+# Deploys Sam's web app to Render's free plan.
+# Secrets are not stored here: Render asks you for GROQ_API_KEY and
+# TAVILY_API_KEY when you create the service, and generates SAM_API_TOKEN.
+services:
+  - type: web
+    name: sam
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-cloud.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: SAM_MODE
+        value: cloud
+      - key: SAM_TRUST_PROXY
+        value: "1"
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b
+      - key: GROQ_API_KEY
+        sync: false
+      - key: TAVILY_API_KEY
+        sync: false
+      - key: SAM_API_TOKEN
+        generateValue: true

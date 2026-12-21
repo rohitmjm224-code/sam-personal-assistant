@@ -20,9 +20,13 @@ A personal assistant written in Python that you can talk to by voice, by typing,
 
 **Answers without a web search** come from the model's own knowledge. They carry no sources and can be wrong, especially for recent events, exact figures and hard maths or code. Sam searches the web for questions that look like they need current information, but that decision is not perfect.
 
-## Using Sam from your phone (Android or iPhone, through a web page)
+## Sam as a web app (on your Mac, or hosted for free)
 
-Sam serves a chat page at `/app`. Your phone reaches it through Tailscale, which gives your own devices a private, encrypted link to your Mac. The Mac must be on, awake and running Sam. This is a web page, not a native app, so it cannot listen for "Hey Sam" in the background.
+Sam serves its chat page at `/` (also `/app`). It is an installable web app: in Chrome on Android use the "Install app" button or the browser menu, and on iPhone use Share, then Add to Home Screen. Installed, it opens in its own window with an icon, like any app. There are two ways to run it.
+
+### A. On your Mac, reached through Tailscale
+
+Sam serves a chat page. Your phone reaches it through Tailscale, which gives your own devices a private, encrypted link to your Mac. The Mac must be on, awake and running Sam. This is a web page, not a native app, so it cannot listen for "Hey Sam" in the background.
 
 1. Install Tailscale on the Mac (the Standalone download from tailscale.com is the one Tailscale recommends) and on the phone, and sign in to the same account on both.
 2. In the Tailscale admin console (DNS page), turn on MagicDNS and HTTPS Certificates. The phone's microphone and clipboard features need the HTTPS address.
@@ -31,6 +35,18 @@ Sam serves a chat page at `/app`. Your phone reaches it through Tailscale, which
 5. On the phone, open `<your address>/app` and enter the token.
 
 Safety: the server listens on 127.0.0.1 only, the chat refuses requests without the token, and the page treats Sam's answers as plain text. Do not use `tailscale funnel`, which would put Sam on the public internet.
+
+### B. Hosted on the internet, free (works with your Mac off)
+
+`SAM_MODE=cloud` runs Sam on a server and keeps **nothing about you on it**: your device sends its recent chat and your saved memories with each message and gets the updated copies back, and the server forgets them after every request. Memories and chat history therefore live in your browser or installed app, per device (they are not shared between your phone and your laptop), and are lost if you clear the site's data.
+
+`render.yaml` describes a free Render service. Setup: put the code on GitHub, in Render choose New, then Blueprint, pick the repository, and paste your `GROQ_API_KEY` and `TAVILY_API_KEY` when asked. Render generates `SAM_API_TOKEN`; find it in the service's Environment tab and enter it once in the app on each device. Keys go into Render's dashboard only, never into the repository.
+
+Free hosting has real limits: the service sleeps after about 15 minutes without use and takes up to about a minute to wake (the app wakes it as soon as you open it and shows its status), Render may restart it at any time, and Groq and Tavily free-plan limits apply to you. The hosted server is public, so it protects itself: every request needs the token, addresses that send 10 wrong tokens are blocked for 15 minutes, there is a daily request limit (`SAM_DAILY_LIMIT`, 300 by default when hosted), requests over 200 KB are refused, the API docs pages are off, and a strict Content-Security-Policy is sent. These counters are kept in memory and reset when the server restarts. The token is what really protects Sam: keep it secret.
+
+Hosted Sam has no microphone, "Hey Sam" or Mac control; those stay in the local voice app.
+
+Settings (in `.env` locally, or in the Render dashboard): `SAM_MODE` (`local` or `cloud`), `SAM_API_TOKEN`, `SAM_DAILY_LIMIT`, `SAM_TRUST_PROXY=1` (behind Render's proxy, so the real caller address is used), `SAM_DEBUG=1` (print answer text to the log; off by default because answers can be private), `SAM_WEB_ANSWER_STYLE`, `SAM_SKETCH_DIR`, `GROQ_MODEL`.
 
 ## Not built yet
 
