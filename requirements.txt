@@ -8,7 +8,7 @@ cffi==2.1.1
 charset-normalizer==3.5.3
 click==8.5.1
 ctranslate2==4.9.3
-fastapi==0.168.1
+fastapi[standard]==0.168.1
 faster-whisper==1.2.1
 filelock==4.5.3
 flatbuffers==26.12.11
